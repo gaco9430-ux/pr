@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edit văn bản Pro 🇻🇳 </title>
+<style>
+body {
+  background-color: #121212;
+  color: #e0e0e0;
+  font-family: "Segoe UI", sans-serif;
+  margin: 0;
+  padding: 10px;
+}
+textarea, #result {
+  width: 100%;
+  min-height: 200px;
+  box-sizing: border-box;
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #444;
+  border-radius: 8px;
+  background: #1e1e1e;
+  color: #e0e0e0;
+  white-space: pre-wrap;
+  overflow-y: auto;
+}
+button {
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 15px;
+  margin: 5px 3px;
+  cursor: pointer;
+}
+/* 📁 Nút chọn thư mục */
+#pickFolder {
+  background: #ff9800;
+}
+#pickFolder:hover {
+  background: #ffb74d;
+}
+ 
+#shareBtn {
+  background: #00bcd4;
+}
+#shareBtn:hover {
+  background: #4dd0e1;
+}
+
+
+#reloadPage {
+  background: #607d8b;
+}
+#reloadPage:hover {
+  background: #90a4ae;
+}
+
+/* 🔁 Nút đổi dấu */
+#replaceQuote {
+  background: #9c27b0;
+}
+#replaceQuote:hover {
+  background: #ba68c8;
+}
+
+#normalize { background: #d32f2f; }
+#normalize:hover { background: #f44336; }
+#copy { background: #43a047; }
+#copy:hover { background: #66bb6a; }
+#exportTxt { background: #2979ff; }
+#exportTxt:hover { background: #448aff; }
+#reset { background: #616161; }
+#reset:hover { background: #757575; }
+
+#noticeList {
+  position: sticky;
+  bottom: 0;
+  background: #1e1e1e;
+  padding: 5px;
+  border-top: 1px solid #444;
+}
+.notice-item {
+  background: #b71c1c;
+  color: white;
+  margin: 3px 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#counts {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-top: 4px;
+Color: red;
+}
+.badge {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #43a047;
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 9999;
+}
+.badge.warn { background: #ffa000; }
+
+h2 {
+  color: #4fc3f7;   /* màu cam */
+  font-size: 18px;   /* nhỏ lại một chút cho mobile */
+  margin-bottom: 4px;
+}
+
+
+h3 {
+  color: #43a047;   /* màu xanh dương nhạt */
+}
+
+#navArrows {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+#navArrows span {
+  display: inline-block;
+  padding: 4px 10px;
+  cursor: pointer;
+  color: #4fc3f7;
+  user-select: none;
+}
+
+#navArrows span:active {
+  opacity: 0.6;
+} 
+
+
+#navArrows {
+  text-align: center;   /* căn giữa */
+  margin: 4px 0 8px;    /* khoảng cách trên/dưới */
+}
+
+#navArrows span {
+  display: inline-block;
+  padding: 4px 12px;
+  cursor: pointer;
+  color: #4fc3f7;
+  font-size: 18px;
+  user-select: none;
+}
+
+
+
+</style>
+</head>
+<body>
+<h2><center>🧨🧨🧨🇻🇳 Edit văn bản Pro 🇻🇳🧨🧨🧨 </center></h2>
+
+<div id="navArrows">
+  <span id="undoBtn">↩️ Quay lại</span>
+  <span id="redoBtn">Đi tới↪️ </span>
+</div>
+<input type="file" id="fileInput" accept=".txt">
+<input type="text" id="fileName" placeholder="Tên file (vd: chuong_1)">
+<textarea id="source" placeholder="Dán văn bản gốc tại đây..."></textarea>
+
+<div style="margin-top:8px;">
+  <button id="normalize">Star⚡ </button>
+  <button id="replaceQuote">Đổi🔄 "</button>
+  <button id="copy">Copy🌟 </button>
+  
+   
+<button id="pickFolder">Folder📁</button>
+<span id="folderName" style="font-size:12px;opacity:.7;"></span>
+<button id="exportTxt">Xuất✅ </button>
+<button id="shareBtn">📤Share</button>
+  <button id="reset">Xóa🚮 </button>
+  <button id="reloadPage">🔄Loadin</button>
+</div>
+
+<div id="counts" >0 ký tự • 0 từ • 0 chương </div>
+
+<h3>Kết quả:</h3>
+<div id="result" contenteditable="true"></div>
+
+<div id="noticeList"></div>
+
+<div id="copyBadge" class="badge">✅ Đã sao chép!</div>
+<div id="hintBadge" class="badge warn">⚠️ Nhấn giữ để sao chép thủ công</div>
+
+<script>
+    
+(function(){
+let dirHandle = null;
+  const src = document.getElementById('source');
+  const res = document.getElementById('result');
+  const noticeList = document.getElementById('noticeList');
+  const counts = document.getElementById('counts');
+  const copyBadge = document.getElementById('copyBadge');
+  const hintBadge = document.getElementById('hintBadge');
+  let latestNormalized = '';
+  let chapterJumpIndex = 0;
+  let highlightIndex = {};
+
+  let srcHistory = [];
+  let srcHistoryIndex = -1;
+
+  const homoglyphs = {'а':'a','с':'c','е':'e','о':'o','р':'p','х':'x','А':'A','С':'C','Е':'E','О':'O','Р':'P','Х':'X','у':'y','У':'Y'};
+  const translit = {'б':'b','в':'v','г':'g','д':'d','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','п':'p','т':'t','ф':'f','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ю':'yu','я':'ya'};
+
+function pushSourceHistory(val){
+  if (srcHistoryIndex >= 0 && srcHistory[srcHistoryIndex] === val) return;
+  srcHistory = srcHistory.slice(0, srcHistoryIndex + 1);
+  srcHistory.push(val);
+  srcHistoryIndex = srcHistory.length - 1;
+}
+
+function undoSource(){
+  if (srcHistoryIndex > 0){
+    srcHistoryIndex--;
+    src.value = srcHistory[srcHistoryIndex];
+  }
+}
+
+function redoSource(){
+  if (srcHistoryIndex < srcHistory.length - 1){
+    srcHistoryIndex++;
+    src.value = srcHistory[srcHistoryIndex];
+  }
+}
+
+  function escapeRegExp(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+
+  // --- Tự lưu và khôi phục ---
+  if(localStorage.getItem('tts_text')){
+    src.value = localStorage.getItem('tts_text');
+    setTimeout(()=>doNormalize(), 200);
+  }
+  let expireTimer = setTimeout(()=>{localStorage.removeItem('tts_text');src.value='';}, 10*60*1000);
+  src.addEventListener('input',()=>{        
+  localStorage.setItem('tts_text', src.value);        
+  pushSourceHistory(src.value);
+  clearTimeout(expireTimer);        
+  expireTimer = setTimeout(()=>{localStorage.removeItem('tts_text');src.value='';}, 10*60*1000);        
+});
+
+document.getElementById("reloadPage").addEventListener("click", () => {
+  if (confirm("Bạn có chắc muốn load lại? Mọi dữ liệu sẽ mất!")) {
+    localStorage.removeItem('tts_text');
+    location.reload();
+  }
+}); 
+
+// 👇 DÒNG QUAN TRỌNG
+pushSourceHistory('');
+
+  // --- Chuẩn hóa ---
+  function normalizeTextCore(input){
+    if(!input) return '';
+    let s = input.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+
+// Tự động xuống dòng trước "Chương X" nếu bị dính liền câu
+s = s.replace(/([^\n])\s*(Chương\s*\d+)/gi, '$1\n$2');
+    s = s.replace(/~+/g,'!').replace(/-{3,}/g,'!');
+    s = s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+    s = s.replace(/([А-Яа-яЁё])/g, m => homoglyphs[m] || translit[m.toLowerCase()] || m);
+    s = s.replace(/"/g,"'");
+
+    const lines = s.split('\n');
+    const out = [];
+
+    for(let raw of lines){
+      let line = raw.replace(/^\uFEFF/, '').trim();
+      if(line === ''){ out.push(''); continue; }
+
+      // Loại bỏ dòng quảng cáo
+      if(/chivi\.app.*kkr|kkr\s*hiện|kkr\s*tiên/i.test(line)) continue;
+
+      // Chuẩn hóa + tách chương theo khối
+let m = line.match(/^\(?\s*(chương|chuong)\s*[:\-\s]*\s*(\d+)\s*[:\.\-\s]*(.*)\)?$/i);
+if(m){
+  const num = m[2];
+  const title = (m[3]||'').trim();
+
+  if(title){
+    out.push(`Chương ${num}: ${title}.`);
+  } else {
+    out.push(`Chương ${num}.`);
+  }
+
+  // tạo khoảng cách sau tiêu đề chương
+  out.push('');
+  continue;
+}
+      
+
+      out.push(line);
+    }
+
+    // --- Lọc chương trùng liền kề (ưu tiên dài hơn) ---
+    for(let i=0;i<out.length-1;i++){
+      const m1 = out[i].match(/^Chương\s+(\d+):\s*(.*)$/i);
+      const m2 = out[i+1]?.match(/^Chương\s+(\d+):\s*(.*)$/i);
+      if(m1 && m2 && m1[1] === m2[1]){
+        const title1 = (m1[2]||'').trim();
+        const title2 = (m2[2]||'').trim();
+        if(title2.length > title1.length) out[i] = '';
+        else out[i+1] = '';
+      }
+    }
+
+    let joined = out.filter(x=>x.trim()!=='').join('\n\n').trim();
+    joined = joined.split('').map(ch => homoglyphs[ch]??ch).join('');
+    joined = joined.split('').map(ch => translit[ch]??ch).join('');
+    return joined;
+  }
+
+  function renderResult(text){
+    latestNormalized = text;
+    res.innerHTML = text
+      .replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]))
+      .replace(/\n/g,'<br>');
+    updateCounts(text);
+  }
+
+  function updateCounts(text){        
+  const chars = text.length;        
+  const words = text.trim().length
+    ? text.trim().split(/\s+/).length
+    : 0;        
+
+document.getElementById("shareBtn").addEventListener("click", async () => {
+  const text = latestNormalized || res.textContent || '';
+
+  if (!text.trim()) {
+    alert("Không có nội dung để chia sẻ!");
+    return;
+  }
+
+  let name = document.getElementById("fileName")?.value.trim();
+  if (!name) name = "ket-qua";
+
+  const file = new File([text], name + ".txt", {
+    type: "text/plain"
+  });
+
+  // 👉 Nếu hỗ trợ share file
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        title: name,
+        files: [file]
+      });
+    } catch (err) {
+      console.log("Người dùng hủy share");
+    }
+  } else {
+    // 👉 fallback: tải file về
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name + ".txt";
+    a.click();
+
+    alert("Trình duyệt không hỗ trợ share file → đã tải xuống");
+  }
+});
+
+  // Đếm số chương dựa trên dòng "Chương X:"
+  const chapters = (text.match(/^Chương\s+\d+:/gmi) || []).length;
+
+  counts.innerHTML = `${chars} ký tự • ${words} từ • ${chapters} chương • <span id="chapterProgress" style="opacity:.8;">Chương 0/${chapters}</span> • <span id="jumpChapter" style="color:#4fc3f7; cursor:pointer; text-decoration:underline;">xem chương</span>`;        
+}
+
+  function detectIssues(){
+    const text = latestNormalized || res.textContent || '';
+    noticeList.innerHTML='';
+    const found = [];
+    const keywords = ['KKR','GPT','Chivi','Đoạn #','P/S','PS', '/', 'html', 'weibo', 'wechat', 'cầu vé', 'cầu phiếu', 'tác giả', '$', '&', '@', 'edit', 'truyện mới','các bạn', 'số chương', '<', '>', '(*)', '[1]','[2]','[3]','người dịch','chú thích', '*', '#',];
+
+    for(const k of keywords){
+      const re = new RegExp(escapeRegExp(k),'gi');
+      const matches = [...text.matchAll(re)];
+      if(matches.length) found.push({label:k, term:k, count:matches.length});
+    }
+
+    if(!found.length){
+      const n=document.createElement('div');
+      n.textContent='Không phát hiện bất thường.';
+      n.style.opacity=0.6;
+      noticeList.appendChild(n);
+      return;
+    }
+
+    for(const f of found){
+      const btn=document.createElement('div');
+      btn.className='notice-item';
+      btn.textContent=`⚠️ ${f.label} (${f.count})`;
+      highlightIndex[f.label]=0;
+      btn.onclick=()=>jumpToTerm(f.label);
+      noticeList.appendChild(btn);
+    }
+  }
+
+  function jumpToTerm(term){
+    const textNodes = [];
+    const walker=document.createTreeWalker(res,NodeFilter.SHOW_TEXT,null,false);
+    let node;
+    const re = new RegExp(escapeRegExp(term),'i');
+    while((node=walker.nextNode())){
+      if(re.test(node.nodeValue)) textNodes.push(node);
+    }
+    if(!textNodes.length) return;
+    const idx = highlightIndex[term] % textNodes.length;
+    const nodeSel = textNodes[idx];
+    const match = nodeSel.nodeValue.match(re);
+    if(match){
+      const range=document.createRange();
+      const start=match.index, end=start+match[0].length;
+      range.setStart(nodeSel,start);range.setEnd(nodeSel,end);
+      const mark=document.createElement('mark');
+      mark.style.background='yellow';
+      range.surroundContents(mark);
+      mark.scrollIntoView({behavior:'smooth',block:'center'});
+      setTimeout(()=>mark.replaceWith(mark.textContent),1200);
+      highlightIndex[term]++;
+    }
+  }
+
+  function doNormalize(){        
+  const t = src.value;        
+  if(!t.trim()){
+    res.textContent='';
+    noticeList.innerHTML='';
+    updateCounts('');
+    return;
+  }        
+
+  const norm = normalizeTextCore(t);        
+  renderResult(norm);        
+  detectIssues();        
+
+  // Gắn click cho nút "xem chương"
+  setTimeout(() => {
+    const btn = document.getElementById('jumpChapter');
+    if (btn) btn.onclick = jumpToNextChapter;
+  }, 0);
+}
+
+  async function doCopy(){
+    const text=latestNormalized||res.textContent||'';
+    copyBadge.style.opacity=0;hintBadge.style.opacity=0;
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(text);
+        copyBadge.style.opacity=1;setTimeout(()=>copyBadge.style.opacity=0,2000);
+        return;
+      }
+      throw 1;
+    }catch{
+      try{
+        const ta=document.createElement('textarea');
+        ta.value=text;ta.style.position='fixed';ta.style.left='-9999px';
+        document.body.appendChild(ta);
+        ta.select();document.execCommand('copy');document.body.removeChild(ta);
+        copyBadge.style.opacity=1;setTimeout(()=>copyBadge.style.opacity=0,2000);
+      }catch{hintBadge.style.opacity=1;setTimeout(()=>hintBadge.style.opacity=0,5000);}
+    }
+  }
+  
+  
+  document.getElementById("pickFolder").addEventListener("click", async () => {
+  try {
+    dirHandle = await window.showDirectoryPicker();
+
+    // Hiển thị tên thư mục
+    document.getElementById("folderName").textContent = "📁 " + dirHandle.name;
+
+  } catch (err) {
+    console.log(err);
+  }
+});
+  
+  
+  
+  // ===== LOAD FILE TXT =====
+document.getElementById("fileInput").addEventListener("change", function(e){
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const text = e.target.result;
+    document.getElementById("source").value = text;
+
+    // lưu + xử lý luôn
+    localStorage.setItem('tts_text', text);
+    doNormalize();
+  };
+  reader.readAsText(file, "UTF-8");
+});
+
+
+
+
+document.getElementById("replaceQuote").addEventListener("click", function(){
+  let text = latestNormalized || res.textContent || '';
+
+  if (!text.trim()) return;
+
+  // đổi ' → "
+  text = text.replace(/'/g, '"');
+
+  // render lại
+  latestNormalized = text;
+  res.innerHTML = text
+    .replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]))
+    .replace(/\n/g,'<br>');
+});
+
+
+//điếm chương
+
+function jumpToNextChapter(){
+  const nodes = [];
+  const walker = document.createTreeWalker(res, NodeFilter.SHOW_TEXT, null, false);
+  let node;
+  const re = /^Chương\s+\d+:/i;
+
+  while ((node = walker.nextNode())) {
+    if (re.test(node.nodeValue.trim())) {
+      nodes.push(node);
+    }
+  }
+
+  if (!nodes.length) return;
+
+  const total = nodes.length;
+  const idx = chapterJumpIndex % total;
+  const nodeSel = nodes[idx];
+
+  const range = document.createRange();
+  range.selectNodeContents(nodeSel);
+
+  const mark = document.createElement('mark');
+  mark.style.background = '#00e676';
+  range.surroundContents(mark);
+
+  mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  setTimeout(() => {
+    mark.replaceWith(mark.textContent);
+  }, 1200);
+
+  chapterJumpIndex++;
+
+  const progress = document.getElementById('chapterProgress');
+  if (progress) {
+    progress.textContent = `Chương ${idx + 1}/${total}`;
+  }
+}
+
+
+  async function exportTxt(){
+  const text = latestNormalized || res.textContent || '';
+
+  let name = document.getElementById("fileName")?.value.trim();
+  if (!name) name = "ket-qua";
+
+  // 👉 Nếu đã chọn thư mục
+  if (dirHandle) {
+    try {
+      // xin quyền ghi
+      const fileHandle = await dirHandle.getFileHandle(name + ".txt", { create: true });
+      const writable = await fileHandle.createWritable();
+
+      await writable.write(text);
+      await writable.close();
+
+      alert("✅ Đã lưu vào thư mục đã chọn!");
+
+    } catch (err) {
+      console.error(err);
+      alert("❌ Không ghi được file!");
+    }
+
+  } else {
+    // 👉 fallback: tải về
+    const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + ".txt";
+    a.click();
+  }
+}
+
+  document.getElementById('normalize').addEventListener('click', doNormalize);
+  document.getElementById('copy').addEventListener('click', doCopy);
+  document.getElementById('exportTxt').addEventListener('click', exportTxt);
+  document.getElementById('reset').addEventListener('click', ()=>{
+    src.value='';localStorage.removeItem('tts_text');
+    latestNormalized='';res.textContent='';noticeList.innerHTML='';
+    updateCounts('');
+  });
+  src.addEventListener('paste',()=>setTimeout(doNormalize,300));
+
+document.getElementById('undoBtn').onclick = undoSource;
+document.getElementById('redoBtn').onclick = redoSource;
+
+
+})();
+</script>
+</body>
+</html>
